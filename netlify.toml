@@ -1,10 +1,3 @@
 [build]
-  command = "npm run build && npx esbuild api/app.ts --bundle --format=esm --outfile=netlify/functions/app-compiled.mjs && npx tsc netlify/functions/api.ts --target es2020 --module es2020 --outDir netlify/functions --skipLibCheck"
-  functions = "netlify/functions"
+  command = "npm run build"
   publish = "dist"
-
-[[redirects]]
-  from = "/api/*"
-  to = "/.netlify/functions/api"
-  status = 200
-  force = true

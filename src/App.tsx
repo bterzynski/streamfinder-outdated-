@@ -30,23 +30,8 @@ async function getManifestUrls(): Promise<string[]> {
 }
 
 async function searchOMDB(title: string, year?: string, type?: 'movie' | 'series'): Promise<OMDBResult | null> {
-  try {
-    const params = new URLSearchParams({ t: title });
-    if (year) params.append('y', year);
-    if (type && type !== 'all') params.append('type', type);
-    
-    // Call secure backend endpoint instead of exposing API key
-    const res = await fetch(`/api/omdb/search?${params}`);
-    const data = await res.json();
-    
-    if (data.Response === 'True') {
-      return data;
-    }
-    return null;
-  } catch (err) {
-    console.error('OMDB search error:', err);
-    return null;
-  }
+  // OMDB search disabled for static deployment - use IMDb ID directly
+  return null;
 }
 
 interface StreamResponse {
@@ -128,18 +113,24 @@ async function findStreams(query: Query): Promise<Stream[] | null> {
     endpoint = `/stream/series/${id}:${query.season}:${query.episode}.json`;
   }
 
-  // Use backend endpoint to avoid CORS and keep URLs secure
-  const params = new URLSearchParams({
-    id: id,
-    type: query.type,
-    season: (query.season || 1).toString(),
-    episode: (query.episode || 1).toString()
-  });
+  // Direct API calls to streaming sources
+  const MANIFEST_URLS = [
+    'https://pengu.uk/%7B%22auth_token%22%3A%2246UZ76T76tmn5aSNZp9kzDXYtyn89Fh_2JvExlgiZtI%22%7D',
+    'https://cncverse.dpdns.org/u/p_aea9adv2j73xlu',
+    'https://st.111477.xyz/config/aHR0cHM6Ly9hLjExMTQ3Ny54eXov',
+    'https://hdhub.thevolecitor.qzz.io/eyJ0b3Jib3giOiJ1bnNldCIsInF1YWxpdGllcyI6IjIxNjBwLDEwODBwLDcyMHAiLCJzb3J0IjoiZGVzYyIsImNhdGFsb2dzIjoiIn0'
+  ];
   
   try {
-    const res = await fetch(`/api/streams/search?${params}`);
-    const data = await res.json();
-    let allStreams = data.streams || [];
+    const promises = MANIFEST_URLS.map(url =>
+      fetch(`${url}${endpoint}`)
+        .then(r => r.ok ? r.json() : null)
+        .then(data => data?.streams || [])
+        .catch(() => [])
+    );
+    
+    const results = await Promise.all(promises);
+    let allStreams = results.flat();
 
     // Filter out sports/TV streams for movies (not series)
     if (query.type === 'movie') {
@@ -464,15 +455,9 @@ export default function App() {
         setMessage("Search isn't connected yet. Add your code to findStreams().");
         setStreams([]);
       } else {
-        // Fetch OMDB data to get poster using IMDb ID
-        const res = await fetch(`/api/omdb/search?i=${tidied}`);
-        const omdbData = await res.json();
+        // Set IMDb ID on streams
         list.forEach(s => {
           s.imdbID = tidied;
-          // Use OMDB poster if available
-          if (omdbData?.Poster && omdbData.Poster !== 'N/A') {
-            s.poster = omdbData.Poster;
-          }
         });
         setStreams(list);
         setMessage(list.length > 0 ? '' : 'No streams found for that ID.');
