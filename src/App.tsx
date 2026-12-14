@@ -62,7 +62,34 @@ interface OMDBResult {
 
 
 
+const MANIFEST_URLS = [
+  'https://pengu.uk/%7B%22auth_token%22%3A%2246UZ76T76tmn5aSNZp9kzDXYtyn89Fh_2JvExlgiZtI%22%7D/manifest.json',
+  'https://cncverse.dpdns.org/u/p_aea9adv2j73xlu/manifest.json'
+];
+
 async function findStreams(query: Query): Promise<Stream[] | null> {
+  try {
+    const params = new URLSearchParams({ id: query.id, type: query.type });
+    if (query.season) params.append('season', query.season.toString());
+    if (query.episode) params.append('episode', query.episode.toString());
+    
+    for (const manifestUrl of MANIFEST_URLS) {
+      try {
+        const baseUrl = manifestUrl.split('manifest.json')[0];
+        const res = await fetch(`${baseUrl}api/streams/search?${params}`);
+        const data = await res.json();
+        if (data.streams?.length > 0) return data.streams;
+      } catch (e) {
+        console.log('Manifest failed, trying next...');
+      }
+    }
+  } catch (err) {
+    console.error('Stream search error:', err);
+  }
+  return null;
+}
+
+async function findStreamsOld(query: Query): Promise<Stream[] | null> {
   // Handle anime separately with multiple sources
   if (query.type === 'anime') {
     const id = query.id;
