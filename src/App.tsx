@@ -3,12 +3,6 @@ import HLS from 'hls.js';
 import { VideoPlayer } from './VideoPlayer';
 import { PPV_STREAMS } from './ppvData';
 
-const MANIFEST_URLS = [
-  'https://pengu.uk/%7B%22auth_token%22%3A%2246UZ76T76tmn5aSNZp9kzDXYtyn89Fh_2JvExlgiZtI%22%7D',
-  'https://cncverse.dpdns.org/u/p_aea9adv2j73xlu',
-  'https://hdhub.thevolecitor.qzz.io/eyJ0b3Jib3giOiJ1bnNldCIsInF1YWxpdGllcyI6IjIxNjBwLDEwODBwLDcyMHAiLCJzb3J0IjoiZGVzYyIsImNhdGFsb2dzIjoiIn0'
-];
-
 interface Stream {
   title?: string;
   name?: string;
@@ -23,21 +17,29 @@ interface Stream {
   isIframe?: boolean;
 }
 
+// Get manifest URLs from secure backend
+async function getManifestUrls(): Promise<string[]> {
+  try {
+    const res = await fetch('/api/streams/manifest');
+    const data = await res.json();
+    return data.urls || [];
+  } catch (err) {
+    console.error('Failed to load manifest URLs:', err);
+    return [];
+  }
+}
+
 async function searchOMDB(title: string, year?: string, type?: 'movie' | 'series'): Promise<OMDBResult | null> {
   try {
-    const params = new URLSearchParams({
-      apikey: OMDB_KEY,
-      t: title,
-      type: type === 'movie' ? 'movie' : type === 'series' ? 'series' : ''
-    });
+    const params = new URLSearchParams({ t: title });
     if (year) params.append('y', year);
-    const res = await fetch(`${OMDB_BASE}?${params}`);
+    if (type && type !== 'all') params.append('type', type);
+    
+    // Call secure backend endpoint instead of exposing API key
+    const res = await fetch(`/api/omdb/search?${params}`);
     const data = await res.json();
+    
     if (data.Response === 'True') {
-      // Add poster URL using img.omdbapi.com
-      if (data.imdbID) {
-        data.Poster = `http://img.omdbapi.com/?apikey=${OMDB_KEY}&i=${data.imdbID}`;
-      }
       return data;
     }
     return null;
@@ -73,8 +75,7 @@ interface OMDBResult {
   Plot?: string;
 }
 
-const OMDB_KEY = '14e0acf9';
-const OMDB_BASE = 'https://www.omdbapi.com/';
+
 
 async function findStreams(query: Query): Promise<Stream[] | null> {
   // Handle anime separately with multiple sources
@@ -127,38 +128,33 @@ async function findStreams(query: Query): Promise<Stream[] | null> {
     endpoint = `/stream/series/${id}:${query.season}:${query.episode}.json`;
   }
 
-  let allStreams: Stream[] = [];
-  
-  // Try all 3 APIs in parallel
-  const promises = MANIFEST_URLS.map(url =>
-    fetch(`${url}${endpoint}`)
-      .then(r => r.ok ? r.json() : null)
-      .then(data => data?.streams || [])
-      .catch(() => [])
-  );
-
-  const results = await Promise.all(promises);
-  allStreams = results.flat();
-
-  // Deduplicate by URL
-  const seen = new Set<string>();
-  allStreams = allStreams.filter(stream => {
-    const url = stream.url || stream.externalUrl || '';
-    if (seen.has(url)) return false;
-    if (url) seen.add(url);
-    return true;
+  // Use backend endpoint to avoid CORS and keep URLs secure
+  const params = new URLSearchParams({
+    id: id,
+    type: query.type,
+    season: (query.season || 1).toString(),
+    episode: (query.episode || 1).toString()
   });
+  
+  try {
+    const res = await fetch(`/api/streams/search?${params}`);
+    const data = await res.json();
+    let allStreams = data.streams || [];
 
-  // Filter out sports/TV streams for movies (not series)
-  if (query.type === 'movie') {
-    const sportsKeywords = ['⚽', '🏀', '🎾', '⚾', '🏈', '🎯', '🎱', '🏒', '🥊', 'sports', 'espn', 'nfl', 'nba', 'premier', 'bundesliga', 'champions', 'laliga', 'serie', 'ligue', 'mls'];
-    allStreams = allStreams.filter(stream => {
-      const title = (stream.title || stream.name || '').toLowerCase();
-      return !sportsKeywords.some(keyword => title.includes(keyword));
-    });
+    // Filter out sports/TV streams for movies (not series)
+    if (query.type === 'movie') {
+      const sportsKeywords = ['⚽', '🏀', '🎾', '⚾', '🏈', '🎯', '🎱', '🏒', '🥊', 'sports', 'espn', 'nfl', 'nba', 'premier', 'bundesliga', 'champions', 'laliga', 'serie', 'ligue', 'mls'];
+      allStreams = allStreams.filter(stream => {
+        const title = (stream.title || stream.name || '').toLowerCase();
+        return !sportsKeywords.some(keyword => title.includes(keyword));
+      });
+    }
+
+    return allStreams.length > 0 ? allStreams : null;
+  } catch (err) {
+    console.error('Stream search error:', err);
+    return null;
   }
-
-  return allStreams.length > 0 ? allStreams : null;
 }
 
 const valid = (v: string) => /^tt\d{7,8}$/.test(v);
@@ -358,6 +354,7 @@ export default function App() {
     
     const fetchPPVStreams = async () => {
       try {
+        // Try external PPV API first
         const res = await fetch('https://api.ppv.st/api/streams');
         const data = await res.json();
         console.log('PPV API response:', data);
@@ -365,16 +362,20 @@ export default function App() {
           setPpvStreams(data.streams);
           setPpvError(false);
         } else {
-          // Fallback to demo data
-          console.log('Using fallback PPV data:', PPV_STREAMS.streams);
-          setPpvStreams(PPV_STREAMS.streams);
-          setPpvError(false);
+          throw new Error('Invalid response');
         }
       } catch (err) {
-        // Fallback to demo data
-        console.log('PPV API error, using fallback:', err);
-        setPpvStreams(PPV_STREAMS.streams);
-        setPpvError(false);
+        // Fallback to backend PPV data
+        try {
+          const res = await fetch('/api/ppv');
+          const data = await res.json();
+          console.log('Using backend PPV data:', data.data?.streams);
+          setPpvStreams(data.data?.streams || []);
+          setPpvError(false);
+        } catch (fallbackErr) {
+          console.error('PPV fetch failed:', err, fallbackErr);
+          setPpvError(true);
+        }
       }
     };
     
@@ -463,11 +464,15 @@ export default function App() {
         setMessage("Search isn't connected yet. Add your code to findStreams().");
         setStreams([]);
       } else {
-        // Try to get poster from img.omdbapi.com
-        const posterUrl = `http://img.omdbapi.com/?apikey=14e0acf9&i=${tidied}`;
+        // Fetch OMDB data to get poster using IMDb ID
+        const res = await fetch(`/api/omdb/search?i=${tidied}`);
+        const omdbData = await res.json();
         list.forEach(s => {
-          s.poster = posterUrl;
           s.imdbID = tidied;
+          // Use OMDB poster if available
+          if (omdbData?.Poster && omdbData.Poster !== 'N/A') {
+            s.poster = omdbData.Poster;
+          }
         });
         setStreams(list);
         setMessage(list.length > 0 ? '' : 'No streams found for that ID.');
@@ -631,7 +636,8 @@ export default function App() {
         )}
 
         {playerOpen && selectedStream && (
-          <div className="player-container">
+          <div className="player-modal open">
+            <div className="player-container">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <h2 style={{ margin: 0, fontSize: '1.2rem' }}>
                 {selectedStream.title || selectedStream.name}
@@ -658,6 +664,7 @@ export default function App() {
               isLive={selectedStream.url?.includes('framextv') || liveChannels.some(ch => ch.url === selectedStream.url)}
               isIframe={selectedStream.isIframe}
             />
+            </div>
           </div>
         )}
 

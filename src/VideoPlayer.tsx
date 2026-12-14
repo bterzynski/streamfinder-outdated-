@@ -16,7 +16,7 @@ export function VideoPlayer({
 }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [useIframe, setUseIframe] = React.useState(isIframeUrl || false);
+  const [useIframe, setUseIframe] = React.useState(isIframeUrl || (url?.includes('pengu.uk')) || false);
 
   useEffect(() => {
     if (!url || !videoRef.current || useIframe) return;
@@ -44,6 +44,10 @@ export function VideoPlayer({
       return url;
     }
     if (url?.includes('framextv')) {
+      return url;
+    }
+    // Handle pengu.uk redirect URLs as iframes
+    if (url?.includes('pengu.uk')) {
       return url;
     }
     // If URL looks like a channel name, try frameXTV
