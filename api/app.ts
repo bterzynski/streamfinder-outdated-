@@ -95,7 +95,8 @@ export function createApp() {
       const MANIFEST_URLS = [
         process.env.MANIFEST_URL_1 || 'https://pengu.uk/%7B%22auth_token%22%3A%2246UZ76T76tmn5aSNZp9kzDXYtyn89Fh_2JvExlgiZtI%22%7D',
         process.env.MANIFEST_URL_2 || 'https://cncverse.dpdns.org/u/p_aea9adv2j73xlu',
-        process.env.MANIFEST_URL_3 || 'https://hdhub.thevolecitor.qzz.io/eyJ0b3Jib3giOiJ1bnNldCIsInF1YWxpdGllcyI6IjIxNjBwLDEwODBwLDcyMHAiLCJzb3J0IjoiZGVzYyIsImNhdGFsb2dzIjoiIn0'
+        process.env.MANIFEST_URL_3 || 'https://st.111477.xyz/config/aHR0cHM6Ly9hLjExMTQ3Ny54eXov',
+        process.env.MANIFEST_URL_4 || 'https://hdhub.thevolecitor.qzz.io/eyJ0b3Jib3giOiJ1bnNldCIsInF1YWxpdGllcyI6IjIxNjBwLDEwODBwLDcyMHAiLCJzb3J0IjoiZGVzYyIsImNhdGFsb2dzIjoiIn0'
       ];
       return c.json({ urls: MANIFEST_URLS, success: true });
     } catch (err) {
@@ -124,7 +125,8 @@ export function createApp() {
       const MANIFEST_URLS = [
         process.env.MANIFEST_URL_1 || 'https://pengu.uk/%7B%22auth_token%22%3A%2246UZ76T76tmn5aSNZp9kzDXYtyn89Fh_2JvExlgiZtI%22%7D',
         process.env.MANIFEST_URL_2 || 'https://cncverse.dpdns.org/u/p_aea9adv2j73xlu',
-        process.env.MANIFEST_URL_3 || 'https://hdhub.thevolecitor.qzz.io/eyJ0b3Jib3giOiJ1bnNldCIsInF1YWxpdGllcyI6IjIxNjBwLDEwODBwLDcyMHAiLCJzb3J0IjoiZGVzYyIsImNhdGFsb2dzIjoiIn0'
+        process.env.MANIFEST_URL_3 || 'https://st.111477.xyz/config/aHR0cHM6Ly9hLjExMTQ3Ny54eXov',
+        process.env.MANIFEST_URL_4 || 'https://hdhub.thevolecitor.qzz.io/eyJ0b3Jib3giOiJ1bnNldCIsInF1YWxpdGllcyI6IjIxNjBwLDEwODBwLDcyMHAiLCJzb3J0IjoiZGVzYyIsImNhdGFsb2dzIjoiIn0'
       ];
 
       // Try all APIs in parallel from backend

@@ -1,6 +1,4 @@
-// Netlify Functions handler - requires Node ESM setup
-// This wraps the Hono app to work with Netlify Functions
-
+// Netlify Functions handler
 const { createApp } = require('../../api/app.js');
 
 const app = createApp();
