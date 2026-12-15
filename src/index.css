@@ -139,7 +139,7 @@ input.shake { animation: shake .4s; }
 @keyframes shine { to { background-position: 300% 0; } }
 @keyframes float { 50% { transform: translateY(-10px) rotate(6deg); } }
 @keyframes spin { to { transform: rotate(360deg); } }
-@keyframes rise { from { opacity: 0; transform: translateY(20px); } }
+@keyframes rise { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
 
 @media (max-width: 640px) {
   main { width: min(360px, 100% - 24px); margin: 16px auto; }
@@ -257,4 +257,99 @@ input.shake { animation: shake .4s; }
 /* Landscape phones: don't let a pinned player fill the whole screen */
 @media (orientation: landscape) and (max-height: 500px) {
   main > .player-container { position: static; max-width: calc((100dvh - 80px) * 16 / 9); margin-inline: auto; }
+}
+
+/* ===== TMDB search bar: paste at the very END of src/index.css =====
+   !important is needed because App.tsx styles this footer inline. */
+
+/* Keep page content from hiding behind the fixed bar */
+#root:has(> footer) main { padding-bottom: 140px; }
+
+/* Glass dock with the same light beam as the header */
+#root > footer {
+  z-index: 900 !important;                 /* stays under the video player */
+  background: rgba(11,11,20,.78) !important;
+  border-top: 1px solid var(--line) !important;
+  padding: 12px 16px max(8px, env(safe-area-inset-bottom)) !important;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px) !important;
+}
+#root > footer::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--a), var(--b), transparent) 0 0 / 50% 100% no-repeat;
+  animation: beam 5s linear infinite;
+}
+#root > footer > * { width: min(720px, 100%); margin-inline: auto !important; }
+
+/* Search field and button */
+#root > footer > form {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+  transition: border-color .3s, box-shadow .3s;
+}
+#root > footer > form:focus-within {
+  border-color: var(--a); box-shadow: 0 10px 40px rgba(139,92,246,.35);
+}
+#root > footer > form input {
+  flex: 1;
+  min-width: 0;
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  font-size: 16px !important;              /* stops iPhone zoom on tap */
+  padding: 8px 12px !important;
+}
+#root > footer > form button {
+  flex: none; min-width: 52px; min-height: 40px;
+  background: linear-gradient(120deg, var(--a), #2563eb) !important;
+  border-radius: 11px !important;
+  margin-left: auto;
+}
+#root > footer > form button:disabled { opacity: .55; transform: none; box-shadow: none; }
+
+/* Results panel (every div except the TMDB credit) */
+#root > footer > div:not(:last-child) {
+  max-height: min(45vh, 320px) !important;
+  background: #141424 !important;
+  border-color: var(--line) !important; border-radius: 14px !important;
+  box-shadow: 0 -12px 40px rgba(0,0,0,.45);
+  overscroll-behavior: contain;
+  animation: rise .35s var(--ease) both;
+}
+#root > footer > div:not(:last-child) > button {
+  display: block; min-width: 0; min-height: 48px;
+  border-radius: 0 !important; font-weight: 400;
+  box-shadow: inset 3px 0 0 transparent;
+  transform: none; filter: none;
+  transition: background .2s, box-shadow .2s, padding .2s var(--ease) !important;
+}
+#root > footer > div:not(:last-child) > button:last-child { border-bottom: 0 !important; }
+#root > footer > div:not(:last-child) > button:hover,
+#root > footer > div:not(:last-child) > button:focus-visible {
+  background: rgba(139,92,246,.18) !important;
+  box-shadow: inset 3px 0 0 var(--b);
+  padding-left: 18px !important;
+  transform: none; filter: none;
+}
+#root > footer > div:not(:last-child) > button:focus-visible { outline-offset: -3px; }
+#root > footer > div:not(:last-child) > button > div:first-child { font-weight: 600 !important; font-size: .95rem; }
+#root > footer > div:not(:last-child) > button + div { color: var(--muted) !important; margin-top: 2px; }
+
+/* TMDB credit */
+#root > footer > div:last-child {
+  border-top: 0 !important; padding-top: 0 !important; margin-top: 6px !important;
+  text-align: center; color: var(--muted) !important;
+}
+
+/* Desktop: centered floating box, nothing stretching out to the sides */
+@media (min-width: 641px) {
+  #root > footer {
+    width: min(752px, 100% - 32px);
+    margin-inline: auto;
+    bottom: 12px !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 22px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.45);
+  }
+  #root > footer::before { left: 24px; right: 24px; }
 }
