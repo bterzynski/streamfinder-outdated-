@@ -16,7 +16,21 @@ export function VideoPlayer({
 }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [useIframe, setUseIframe] = React.useState(isIframeUrl || (url?.includes('pengu.uk')) || false);
+  // Determine if URL should use iframe based on URL patterns
+  const shouldUseIframe = () => {
+    if (isIframeUrl) return true;
+    if (!url) return false;
+    if (url.includes('framextv')) return true;
+    if (url.includes('pengu.uk')) return true;
+    if (!url.startsWith('http')) return true; // Channel name
+    return false;
+  };
+
+  const [useIframe, setUseIframe] = React.useState(shouldUseIframe());
+
+  useEffect(() => {
+    setUseIframe(shouldUseIframe());
+  }, [url]);
 
   useEffect(() => {
     if (!url || !videoRef.current || useIframe) return;
@@ -58,6 +72,20 @@ export function VideoPlayer({
   };
 
   const iframeUrl = getIframeUrl();
+
+  const handleSandboxToggle = () => {
+    const iframe = document.getElementById('framez') as HTMLIFrameElement;
+    if (!iframe) return;
+    
+    const src = iframe.src;
+    if (iframe.sandbox.value === 'allow-forms allow-pointer-lock allow-same-origin allow-scripts allow-top-navigation') {
+      iframe.removeAttribute('sandbox');
+    }
+    if (src) {
+      iframe.src = src;
+    }
+    iframe.setAttribute('sandbox', 'allow-forms allow-pointer-lock allow-same-origin allow-scripts allow-top-navigation');
+  };
 
   // Listen for player events from anisrc.ru
   useEffect(() => {
@@ -103,17 +131,23 @@ export function VideoPlayer({
         />
       )}
       {useIframe && iframeUrl && (
-        <iframe
-          ref={iframeRef}
-          src={iframeUrl}
-          width="100%"
-          height="100%"
-          frameBorder="0"
-          allowFullScreen
-          allow="autoplay; encrypted-media"
-          title={title || 'frameXTV Stream Player'}
-          style={{ display: 'block' }}
-        />
+        <>
+          <button name="sandbox" onClick={handleSandboxToggle} style={{ position: 'absolute', top: '8px', right: '8px', zIndex: 11, padding: '6px 12px', background: 'rgba(0,0,0,0.7)', color: 'white', border: '1px solid rgba(255,255,255,0.3)', borderRadius: '4px', cursor: 'pointer' }}>SandBox</button>
+          <iframe
+            ref={iframeRef}
+            name="framez"
+            id="framez"
+            src={iframeUrl}
+            width="100%"
+            height="100%"
+            frameBorder="0"
+            allowFullScreen
+            allow="autoplay; encrypted-media"
+            title={title || 'frameXTV Stream Player'}
+            sandbox="allow-forms allow-pointer-lock allow-same-origin allow-scripts allow-top-navigation"
+            style={{ display: 'block' }}
+          />
+        </>
       )}
       {useIframe && !iframeUrl && (
         <div style={{
