@@ -68,19 +68,55 @@ const MANIFEST_URLS = [
 ];
 
 async function findStreams(query: Query): Promise<Stream[] | null> {
-  try {
-    const params = new URLSearchParams({ id: query.id, type: query.type });
-    if (query.season) params.append('season', query.season.toString());
-    if (query.episode) params.append('episode', query.episode.toString());
+  // Handle anime with dedicated sources
+  if (query.type === 'anime') {
+    const id = query.id;
+    const episode = query.episode || 1;
+    const streams: Stream[] = [];
     
-    for (const manifestUrl of MANIFEST_URLS) {
+    // AniSrc SUB
+    streams.push({
+      name: `🎌 AniSrc (SUB) - Ep ${episode}`,
+      url: `https://anisrc.ru/embed/anime/${id}/${episode}?autoplay=0&autonext=1&theme=ocean`,
+      isIframe: true,
+      type: 'anime',
+      quality: 'SUB'
+    });
+    
+    // AniSrc DUB
+    streams.push({
+      name: `🎌 AniSrc (DUB) - Ep ${episode}`,
+      url: `https://anisrc.ru/embed/anime/${id}/${episode}-dub?autoplay=0&autonext=1&theme=ocean`,
+      isIframe: true,
+      type: 'anime',
+      quality: 'DUB'
+    });
+    
+    // Marin
+    streams.push({
+      name: `🌊 Marin - Ep ${episode}`,
+      url: `https://marin.moe/embed/anime/${id}/${episode}`,
+      isIframe: true,
+      type: 'anime'
+    });
+    
+    return streams.length > 0 ? streams : null;
+  }
+  
+  // Handle movies and series with Stremio API
+  try {
+    const baseUrls = MANIFEST_URLS.map(url => url.split('manifest.json')[0]);
+    for (const baseUrl of baseUrls) {
       try {
-        const baseUrl = manifestUrl.split('manifest.json')[0];
-        const res = await fetch(`${baseUrl}api/streams/search?${params}`);
+        const streamId = `${query.id}${query.season ? `:${query.season}:${query.episode || 1}` : ''}`;
+        const url = `${baseUrl}stream/${query.type}/${streamId}.json`;
+        const res = await fetch(url);
         const data = await res.json();
-        if (data.streams?.length > 0) return data.streams;
+        if (data.streams?.length > 0) {
+          return data.streams;
+        }
       } catch (e) {
-        console.log('Manifest failed, trying next...');
+        // Try next source
       }
     }
   } catch (err) {
