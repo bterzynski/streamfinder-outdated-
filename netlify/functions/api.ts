@@ -1,9 +1,8 @@
 import { createApp } from '../../api/app';
 
-const app = createApp();
-
-export default async (event: any) => {
+export const handler = async (event: any) => {
   try {
+    const app = createApp();
     const path = event.path || '/';
     const method = event.httpMethod || 'GET';
     const headers = new Headers(event.headers || {});
@@ -13,7 +12,7 @@ export default async (event: any) => {
     const queryString = event.rawQuery ? `?${event.rawQuery}` : '';
     const url = `${protocol}://${host}${path}${queryString}`;
     
-    console.log('API request:', method, path);
+    console.log('API request:', method, path, 'TMDB_KEY:', process.env.TMDB_API_KEY ? 'set' : 'NOT SET');
     
     let body = undefined;
     if (event.body) {
@@ -37,7 +36,7 @@ export default async (event: any) => {
       body: responseBody,
     };
   } catch (err: any) {
-    console.error('API error:', err);
+    console.error('API error:', err.message, err.stack);
     return {
       statusCode: 500,
       headers: { 'Content-Type': 'application/json' },

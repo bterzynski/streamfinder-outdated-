@@ -3,7 +3,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && tsc --noEmit -p . || true"
+    "build": "vite build && tsc --noEmit -p . || true && node build-functions.js"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.12",
