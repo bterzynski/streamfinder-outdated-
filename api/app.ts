@@ -9,74 +9,7 @@ interface StreamResponse {
 export function createApp() {
   const app = new Hono();
 
-  // OMDB search endpoint - API key kept secure on backend
-  app.get('/api/omdb/search', async (c) => {
-    try {
-      const title = c.req.query('t');
-      const year = c.req.query('y');
-      const type = c.req.query('type');
-      const imdbId = c.req.query('i');
 
-      if (!title && !imdbId) {
-        return c.json({ error: 'Missing search parameter' }, 400);
-      }
-
-      // Get API key from environment
-      const OMDB_KEY = process.env.OMDB_KEY;
-      if (!OMDB_KEY) {
-        console.error('OMDB_KEY not set in environment');
-        return c.json({ error: 'API key not configured' }, 500);
-      }
-      console.log('Using OMDB_KEY:', OMDB_KEY.substring(0, 4) + '***');
-      const OMDB_BASE = 'https://www.omdbapi.com/';
-      const params = new URLSearchParams({ apikey: OMDB_KEY });
-
-      if (title) params.append('t', title);
-      if (imdbId) params.append('i', imdbId);
-      if (year) params.append('y', year);
-      if (type && type !== 'all') params.append('type', type);
-
-      console.log('OMDB request:', `${OMDB_BASE}?${params.toString().substring(0, 60)}...`);
-      const res = await fetch(`${OMDB_BASE}?${params}`);
-      const data = await res.json();
-
-      if (data.Response === 'True') {
-        // Add poster URL using backend's API key
-        if (data.imdbID) {
-          data.Poster = `http://img.omdbapi.com/?apikey=${OMDB_KEY}&i=${data.imdbID}`;
-        }
-        return c.json(data);
-      }
-
-      return c.json({ error: data.Error || 'Not found' }, 404);
-    } catch (err) {
-      console.error('OMDB error:', err);
-      return c.json({ error: 'Search failed' }, 500);
-    }
-  });
-
-  // Poster image endpoint - redirect to OMDB
-  app.get('/api/poster/:imdbId', async (c) => {
-    try {
-      const imdbId = c.req.param('imdbId');
-      if (!imdbId) {
-        return c.json({ error: 'Missing imdbId' }, 400);
-      }
-      
-      const key = process.env.OMDB_KEY;
-      if (!key) {
-        console.error('OMDB_KEY not set');
-        return c.json({ error: 'OMDB key not configured' }, 500);
-      }
-      
-      const posterUrl = `https://img.omdbapi.com/?apikey=${key}&i=${imdbId}&type=movie`;
-      console.log('Redirecting to OMDB poster:', posterUrl.replace(key, '***'));
-      return c.redirect(posterUrl, 302);
-    } catch (err) {
-      console.error('Poster redirect error:', err);
-      return c.json({ error: 'Failed to redirect to poster' }, 500);
-    }
-  });
 
   // PPV data endpoint
   app.get('/api/ppv', async (c) => {
@@ -156,6 +89,61 @@ export function createApp() {
     } catch (err) {
       console.error('Stream search error:', err);
       return c.json({ error: 'Failed to search streams', streams: [] }, 500);
+    }
+  });
+
+  // Get TMDB details with external IDs (IMDb)
+  app.get('/api/tmdb/details/:id/:type', async (c) => {
+    try {
+      const id = c.req.param('id');
+      const type = c.req.param('type');
+      if (!id || !type) {
+        return c.json({ error: 'Missing id or type' }, 400);
+      }
+
+      const TMDB_KEY = process.env.TMDB_API_KEY;
+      if (!TMDB_KEY) {
+        return c.json({ error: 'TMDB not configured' }, 500);
+      }
+
+      const res = await fetch(
+        `https://api.themoviedb.org/3/${type}/${id}/external_ids?api_key=${TMDB_KEY}`
+      );
+      const data = await res.json();
+      return c.json(data);
+    } catch (err) {
+      console.error('TMDB details error:', err);
+      return c.json({ error: 'Failed to fetch details' }, 500);
+    }
+  });
+
+  // TMDB search endpoint
+  app.get('/api/tmdb/search', async (c) => {
+    try {
+      const query = c.req.query('q');
+      if (!query) {
+        return c.json({ error: 'Missing search query' }, 400);
+      }
+
+      const TMDB_KEY = process.env.TMDB_API_KEY;
+      if (!TMDB_KEY) {
+        console.error('TMDB_API_KEY not set');
+        return c.json({ error: 'TMDB not configured' }, 500);
+      }
+
+      const res = await fetch(
+        `https://api.themoviedb.org/3/search/multi?api_key=${TMDB_KEY}&query=${encodeURIComponent(query)}&include_adult=false&language=en-US&page=1`
+      );
+
+      if (!res.ok) {
+        return c.json({ error: 'TMDB search failed' }, 500);
+      }
+
+      const data = await res.json();
+      return c.json(data);
+    } catch (err) {
+      console.error('TMDB search error:', err);
+      return c.json({ error: 'Search failed' }, 500);
     }
   });
 

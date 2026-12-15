@@ -29,11 +29,6 @@ async function getManifestUrls(): Promise<string[]> {
   }
 }
 
-async function searchOMDB(title: string, year?: string, type?: 'movie' | 'series'): Promise<OMDBResult | null> {
-  // OMDB search disabled for static deployment - use IMDb ID directly
-  return null;
-}
-
 interface StreamResponse {
   streams: Stream[];
 }
@@ -51,13 +46,16 @@ interface LiveChannel {
   image?: string;
 }
 
-interface OMDBResult {
-  imdbID: string;
-  Title: string;
-  Year: string;
-  Type: string;
-  Poster: string;
-  Plot?: string;
+interface TMDBResult {
+  id: number;
+  title?: string;
+  name?: string;
+  media_type: 'movie' | 'tv' | 'person';
+  poster_path?: string;
+  overview?: string;
+  release_date?: string;
+  first_air_date?: string;
+  external_ids?: { imdb_id?: string };
 }
 
 
@@ -234,6 +232,9 @@ export default function App() {
   const [playerOpen, setPlayerOpen] = useState(false);
   const [tvSearchQuery, setTvSearchQuery] = useState('');
   const [isPPV, setIsPPV] = useState(false);
+  const [tmdbQuery, setTmdbQuery] = useState('');
+  const [tmdbResults, setTmdbResults] = useState<any[]>([]);
+  const [tmdbLoading, setTmdbLoading] = useState(false);
 
   const formRef = useRef<HTMLFormElement>(null);
   const idInputRef = useRef<HTMLInputElement>(null);
@@ -479,6 +480,48 @@ export default function App() {
     }
     setIdValid('neutral');
     setTimeout(() => formRef.current?.requestSubmit(), 0);
+  };
+
+  const handleTmdbSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tmdbQuery.trim()) return;
+
+    setTmdbLoading(true);
+    try {
+      const res = await fetch(`/api/tmdb/search?q=${encodeURIComponent(tmdbQuery)}`);
+      const data = await res.json();
+      setTmdbResults(data.results || []);
+    } catch (err) {
+      console.error('TMDB search error:', err);
+      setTmdbResults([]);
+    } finally {
+      setTmdbLoading(false);
+    }
+  };
+
+  const selectTmdbResult = async (result: any) => {
+    const type = result.media_type === 'tv' ? 'series' : result.media_type === 'movie' ? 'movie' : 'movie';
+    setContentType(type);
+    setTmdbQuery('');
+    setTmdbResults([]);
+    setIdValid('neutral');
+    
+    try {
+      const tmdbType = result.media_type === 'tv' ? 'tv' : 'movie';
+      const res = await fetch(`/api/tmdb/details/${result.id}/${tmdbType}`);
+      const details = await res.json();
+      if (details.imdb_id) {
+        setImdbId(details.imdb_id);
+        setTimeout(() => formRef.current?.requestSubmit(), 0);
+      } else {
+        setImdbId(result.id.toString());
+        setTimeout(() => formRef.current?.requestSubmit(), 0);
+      }
+    } catch (err) {
+      console.error('Failed to fetch IMDb ID:', err);
+      setImdbId(result.id.toString());
+      setTimeout(() => formRef.current?.requestSubmit(), 0);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -954,6 +997,102 @@ export default function App() {
           </>
         )}
       </main>
+
+      {!tvMode && (
+        <footer style={{
+          position: 'fixed',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          background: 'var(--bg)',
+          borderTop: '1px solid var(--line)',
+          padding: '12px 16px',
+          zIndex: 1000,
+          backdropFilter: 'blur(8px)'
+        }}>
+          <form onSubmit={handleTmdbSearch} style={{ display: 'flex', gap: '8px' }}>
+            <input
+              type="text"
+              placeholder="Search TMDB..."
+              value={tmdbQuery}
+              onChange={(e) => setTmdbQuery(e.target.value)}
+              style={{
+                flex: 1,
+                padding: '8px 12px',
+                background: 'var(--panel)',
+                border: '1px solid var(--line)',
+                borderRadius: '6px',
+                color: 'var(--text)',
+                fontSize: '0.9rem',
+                fontFamily: 'inherit'
+              }}
+            />
+            <button
+              type="submit"
+              disabled={tmdbLoading}
+              style={{
+                padding: '8px 16px',
+                background: tmdbLoading ? 'rgba(139,92,246,.4)' : 'var(--a)',
+                border: 'none',
+                borderRadius: '6px',
+                color: 'white',
+                cursor: tmdbLoading ? 'not-allowed' : 'pointer',
+                fontSize: '0.9rem',
+                fontWeight: 500,
+                transition: 'all 0.2s ease'
+              }}
+            >
+              {tmdbLoading ? '⏳' : '🔍'}
+            </button>
+          </form>
+          {tmdbResults.length > 0 && (
+            <div style={{
+              marginTop: '8px',
+              maxHeight: '200px',
+              overflowY: 'auto',
+              background: 'var(--panel)',
+              borderRadius: '6px',
+              border: '1px solid var(--line)'
+            }}>
+              {tmdbResults.slice(0, 5).map((result, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => selectTmdbResult(result)}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    background: 'transparent',
+                    border: 'none',
+                    borderBottom: idx < tmdbResults.length - 1 ? '1px solid var(--line)' : 'none',
+                    color: 'var(--text)',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    fontSize: '0.85rem',
+                    transition: 'background 0.2s ease'
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(139,92,246,.1)')}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                >
+                  <div style={{ fontWeight: 500 }}>{result.title || result.name}</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                    {result.media_type === 'tv' ? '📺 Series' : result.media_type === 'movie' ? '🎬 Movie' : ''}
+                    {result.release_date && ` • ${new Date(result.release_date).getFullYear()}`}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+          <div style={{
+            marginTop: '8px',
+            paddingTop: '8px',
+            borderTop: '1px solid var(--line)',
+            fontSize: '0.65rem',
+            color: 'var(--text-secondary)'
+          }}>
+            Film and series data from <strong>TMDB</strong>; not endorsed by TMDB.
+          </div>
+        </footer>
+      )}
     </>
   );
 }
